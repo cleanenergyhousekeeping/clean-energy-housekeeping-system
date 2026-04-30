@@ -33,7 +33,21 @@ function doPost(e) {
     const body = JSON.parse(raw);
 
     if (body && body.mode === "submitShellQueueEntry") {
+      Logger.log("[shell_queue_submit_attempt] " + JSON.stringify({
+        mode: body.mode,
+        eventType: safeStr_(body && body.payload && body.payload.eventType),
+        property: safeStr_(body && body.payload && body.payload.property),
+        submittedAtMs: Number((body && body.payload && body.payload.submittedAtMs) || 0),
+      }));
       const result = submitWebAppTimeEntry(body.payload || {});
+      if (!result || !result.ok) {
+        Logger.log("[shell_queue_submit_failure] " + JSON.stringify({
+          mode: body.mode,
+          eventType: safeStr_(body && body.payload && body.payload.eventType),
+          property: safeStr_(body && body.payload && body.payload.property),
+          message: safeStr_(result && result.message),
+        }));
+      }
       return ContentService
         .createTextOutput(JSON.stringify(result))
         .setMimeType(ContentService.MimeType.JSON);
@@ -44,6 +58,23 @@ function doPost(e) {
       const result = refreshShellAuth(
         payload.sessionToken || "",
         payload.clientId || ""
+      );
+      if (!result || !result.ok) {
+        Logger.log("[auth_refresh_failure] " + JSON.stringify({
+          mode: body.mode,
+          message: safeStr_(result && result.message),
+        }));
+      }
+      return ContentService
+        .createTextOutput(JSON.stringify(result))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (body && body.mode === "createOfflineShellPrepToken") {
+      const payload = body.payload || {};
+      const result = createOfflineShellPrepToken(
+        payload,
+        body.sessionToken || payload.sessionToken || ""
       );
       return ContentService
         .createTextOutput(JSON.stringify(result))
@@ -71,6 +102,10 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    Logger.log("[unsupported_post_mode] " + JSON.stringify({
+      mode: safeStr_(body && body.mode),
+      keys: body ? Object.keys(body) : [],
+    }));
     return ContentService
       .createTextOutput(JSON.stringify({
         ok: false,

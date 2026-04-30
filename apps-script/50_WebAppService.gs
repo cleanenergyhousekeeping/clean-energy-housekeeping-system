@@ -1083,6 +1083,13 @@ function submitWebAppTimeEntry(payload) {
       const openShift = findOpenShiftForCleaner_(name);
 
       if (!openShift) {
+        if (eventType === "clock_out") {
+          Logger.log("[clock_out_rejection] " + JSON.stringify({
+            cleanerName: safeStr_(name),
+            property: safeStr_(property),
+            reason: "no_open_shift",
+          }));
+        }
         return {
           ok: false,
           message: `${name}, you are not currently clocked in.`,
@@ -1090,6 +1097,14 @@ function submitWebAppTimeEntry(payload) {
       }
 
       if (safeStr_(openShift.property) !== property) {
+        if (eventType === "clock_out") {
+          Logger.log("[clock_out_rejection] " + JSON.stringify({
+            cleanerName: safeStr_(name),
+            property: safeStr_(property),
+            openProperty: safeStr_(openShift.property),
+            reason: "property_mismatch",
+          }));
+        }
         return {
           ok: false,
           message: `${name}, you are currently clocked in at ${openShift.property}, not ${property}.`,
@@ -1297,21 +1312,37 @@ function refreshShellAuth(sessionToken, clientId) {
   const safeClientId = safeStr_(clientId);
 
   if (!safeSessionToken) {
+    Logger.log("[auth_refresh_failure] " + JSON.stringify({
+      reason: "missing_session_token",
+      clientId: safeClientId,
+    }));
     return { ok: false, message: "Missing session token." };
   }
 
   const session = getSession_(safeSessionToken);
   if (!session || !session.name) {
+    Logger.log("[auth_refresh_failure] " + JSON.stringify({
+      reason: "session_expired",
+      clientId: safeClientId,
+    }));
     return { ok: false, message: "Session expired. Please log in again." };
   }
 
   const sessionPin = safeStr_(session.pin);
   if (!sessionPin) {
+    Logger.log("[auth_refresh_failure] " + JSON.stringify({
+      reason: "missing_session_pin",
+      clientId: safeClientId,
+    }));
     return { ok: false, message: "Session expired. Please log in again." };
   }
 
   const cleaner = getCleanerRecordFromPin_(sessionPin);
   if (!cleaner) {
+    Logger.log("[auth_refresh_failure] " + JSON.stringify({
+      reason: "cleaner_not_found",
+      clientId: safeClientId,
+    }));
     return { ok: false, message: "Cleaner record not found. Please log in again." };
   }
 
